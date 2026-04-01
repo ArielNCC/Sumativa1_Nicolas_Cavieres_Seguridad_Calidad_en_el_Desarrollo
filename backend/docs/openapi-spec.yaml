@@ -1,0 +1,652 @@
+openapi: 3.0.3
+info:
+  title: Backend API Surface for ZAP
+  version: 1.1.0
+  description: |
+    Especificacion OpenAPI del backend para importacion en OWASP ZAP.
+    Diseñada para cubrir la mayor cantidad de endpoints, parametros y cuerpos,
+    facilitando escaneo pasivo y activo.
+
+servers:
+  - url: http://localhost:8081
+    description: Backend local expuesto por docker-compose
+  - url: http://127.0.0.1:8081
+    description: Backend local loopback
+  - url: http://backend:8080
+    description: Backend en red interna Docker
+
+tags:
+  - name: Auth
+    description: Autenticacion y emision de JWT
+  - name: Pets
+    description: Operaciones de mascotas
+  - name: Patients
+    description: Operaciones de pacientes
+  - name: Appointments
+    description: Operaciones de citas
+  - name: Secured
+    description: Endpoint protegido de prueba
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    LoginRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          example: admin
+        password:
+          type: string
+          format: password
+          example: password
+
+    Pet:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Nina
+        species:
+          type: string
+          example: Perro
+        breed:
+          type: string
+          example: Mestizo
+        age:
+          type: integer
+          example: 2
+        gender:
+          type: string
+          enum: [Macho, Hembra]
+          example: Hembra
+        location:
+          type: string
+          example: Santiago
+        photos:
+          type: array
+          items:
+            type: string
+            format: uri
+          example:
+            - https://images.example.com/pets/nina-1.jpg
+        status:
+          type: string
+          enum: [available, adopted, unavailable]
+          example: available
+
+    Patient:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Luna
+        species:
+          type: string
+          example: Perro
+        breed:
+          type: string
+          example: Labrador
+        age:
+          type: integer
+          example: 4
+        owner:
+          type: string
+          example: Carla Mendez
+
+    Appointment:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        patientId:
+          type: integer
+          example: 1
+        date:
+          type: string
+          format: date
+          example: 2026-04-05
+        time:
+          type: string
+          example: 09:30:00
+        reason:
+          type: string
+          example: Control anual
+        veterinarian:
+          type: string
+          example: Dr. Herrera
+
+    GenericError:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Error interno del servidor
+
+    GenericMessage:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Operacion completada
+
+paths:
+  /login:
+    post:
+      tags: [Auth]
+      summary: Login
+      operationId: postLogin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: JWT token con prefijo Bearer
+          content:
+            application/json:
+              schema:
+                type: string
+                example: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiJ9.signature
+        '400':
+          description: Credenciales invalidas o error de login
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/GenericError'
+                  - type: string
+
+  /pets:
+    get:
+      tags: [Pets]
+      summary: Listar mascotas
+      operationId: getPets
+      responses:
+        '200':
+          description: Lista de mascotas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Pet'
+        '500':
+          description: Error interno
+    post:
+      tags: [Pets]
+      summary: Crear mascota
+      operationId: postPets
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Pet'
+      responses:
+        '201':
+          description: Mascota creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+        '400':
+          description: Error de validacion
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericError'
+        '403':
+          description: JWT ausente o invalido
+
+  /pets/available:
+    get:
+      tags: [Pets]
+      summary: Listar mascotas disponibles
+      operationId: getPetsAvailable
+      responses:
+        '200':
+          description: Lista de mascotas disponibles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Pet'
+        '500':
+          description: Error interno
+
+  /pets/search:
+    get:
+      tags: [Pets]
+      summary: Buscar mascotas
+      operationId: getPetsSearch
+      parameters:
+        - name: species
+          in: query
+          required: false
+          schema:
+            type: string
+          example: Perro
+        - name: gender
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [Macho, Hembra]
+          example: Hembra
+        - name: location
+          in: query
+          required: false
+          schema:
+            type: string
+          example: Santiago
+        - name: age
+          in: query
+          required: false
+          schema:
+            type: integer
+          example: 3
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [available, adopted, unavailable]
+          example: available
+      responses:
+        '200':
+          description: Resultado de busqueda
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Pet'
+        '500':
+          description: Error interno
+
+  /pets/{id}:
+    get:
+      tags: [Pets]
+      summary: Obtener mascota por id
+      operationId: getPetsById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          example: 1
+      responses:
+        '200':
+          description: Mascota encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+        '404':
+          description: Mascota no encontrada
+        '500':
+          description: Error interno
+    put:
+      tags: [Pets]
+      summary: Actualizar mascota por id
+      operationId: putPetsById
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Pet'
+      responses:
+        '200':
+          description: Mascota actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+        '400':
+          description: Error de validacion
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericError'
+        '404':
+          description: Mascota no encontrada
+        '403':
+          description: JWT ausente o invalido
+    delete:
+      tags: [Pets]
+      summary: Eliminar mascota por id
+      operationId: deletePetsById
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          example: 1
+      responses:
+        '200':
+          description: Mascota eliminada
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/GenericMessage'
+                  - type: string
+        '404':
+          description: Mascota no encontrada
+        '400':
+          description: Error al eliminar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericError'
+        '403':
+          description: JWT ausente o invalido
+
+  /patients:
+    get:
+      tags: [Patients]
+      summary: Listar pacientes
+      operationId: getPatients
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de pacientes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Patient'
+        '500':
+          description: Error interno
+        '403':
+          description: JWT ausente o invalido
+    post:
+      tags: [Patients]
+      summary: Crear paciente
+      operationId: postPatients
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Patient'
+      responses:
+        '201':
+          description: Paciente creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Patient'
+        '400':
+          description: Error de validacion
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericError'
+        '403':
+          description: JWT ausente o invalido
+
+  /patients/{id}:
+    get:
+      tags: [Patients]
+      summary: Obtener paciente por id
+      operationId: getPatientsById
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          example: 1
+      responses:
+        '200':
+          description: Paciente encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Patient'
+        '404':
+          description: Paciente no encontrado
+        '500':
+          description: Error interno
+        '403':
+          description: JWT ausente o invalido
+
+  /appointments:
+    get:
+      tags: [Appointments]
+      summary: Listar citas
+      operationId: getAppointments
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de citas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Appointment'
+        '500':
+          description: Error interno
+        '403':
+          description: JWT ausente o invalido
+    post:
+      tags: [Appointments]
+      summary: Crear cita
+      operationId: postAppointments
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Appointment'
+      responses:
+        '201':
+          description: Cita creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '400':
+          description: Error de validacion
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/GenericError'
+                  - type: string
+        '403':
+          description: JWT ausente o invalido
+
+  /appointments/{id}:
+    get:
+      tags: [Appointments]
+      summary: Obtener cita por id
+      operationId: getAppointmentsById
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          example: 1
+      responses:
+        '200':
+          description: Cita encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '404':
+          description: Cita no encontrada
+        '500':
+          description: Error interno
+        '403':
+          description: JWT ausente o invalido
+    put:
+      tags: [Appointments]
+      summary: Actualizar cita por id
+      operationId: putAppointmentsById
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Appointment'
+      responses:
+        '200':
+          description: Cita actualizada
+          content:
+            application/json:
+              schema:
+                type: string
+                example: Appointment updated successfully
+        '400':
+          description: Error de validacion
+          content:
+            application/json:
+              schema:
+                type: string
+        '404':
+          description: Cita no encontrada
+        '403':
+          description: JWT ausente o invalido
+    delete:
+      tags: [Appointments]
+      summary: Eliminar cita por id
+      operationId: deleteAppointmentsById
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          example: 1
+      responses:
+        '200':
+          description: Cita eliminada
+          content:
+            application/json:
+              schema:
+                type: string
+                example: Appointment deleted successfully
+        '404':
+          description: Cita no encontrada
+        '500':
+          description: Error interno
+        '403':
+          description: JWT ausente o invalido
+
+  /appointments/patient/{patientId}:
+    get:
+      tags: [Appointments]
+      summary: Listar citas por paciente
+      operationId: getAppointmentsByPatientId
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: patientId
+          in: path
+          required: true
+          schema:
+            type: integer
+          example: 1
+      responses:
+        '200':
+          description: Lista de citas del paciente
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Appointment'
+        '404':
+          description: Paciente no encontrado
+        '500':
+          description: Error interno
+        '403':
+          description: JWT ausente o invalido
+
+  /greetings:
+    get:
+      tags: [Secured]
+      summary: Endpoint protegido de prueba
+      operationId: getGreetings
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: name
+          in: query
+          required: false
+          schema:
+            type: string
+            default: World
+          example: ZAP
+      responses:
+        '200':
+          description: Mensaje de saludo
+          content:
+            application/json:
+              schema:
+                type: string
+                example: Hello {ZAP}
+        '403':
+          description: JWT ausente o invalido

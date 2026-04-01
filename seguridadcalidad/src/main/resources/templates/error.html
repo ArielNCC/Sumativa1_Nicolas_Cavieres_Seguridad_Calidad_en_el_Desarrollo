@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Error</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<main class="page-container">
+    <p class="code" th:text="${status} ?: 500">500</p>
+    <h1 class="title" th:text="${error} ?: 'Error inesperado'">Error inesperado</h1>
+    <p class="desc" th:text="${message} ?: 'No fue posible completar la solicitud.'">
+        No fue posible completar la solicitud.
+    </p>
+
+    <div class="actions">
+        <a class="btn btn-primary" href="/home">Ir al inicio</a>
+        <a class="btn btn-secondary" href="/login">Ir a login</a>
+    </div>
+
+    <p class="meta">
+        Esta vista agrupa errores HTTP como 401, 403, 404 y 500.
+    </p>
+</main>
+</body>
+</html>

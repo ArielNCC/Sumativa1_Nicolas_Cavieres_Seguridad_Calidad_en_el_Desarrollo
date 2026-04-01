@@ -1,0 +1,579 @@
+openapi: 3.0.3
+info:
+  title: SeguridadCalidad Frontend Surface for ZAP
+  version: 1.1.0
+  description: |
+    Especificacion OpenAPI orientada a OWASP ZAP para descubrir y analizar
+    la superficie HTTP expuesta por el modulo frontend (seguridadcalidad).
+
+    Objetivo:
+    - Importar endpoints HTML y API en ZAP.
+    - Facilitar escaneo pasivo y activo con parametros, bodies y auth definidos.
+
+    Nota:
+    - Este archivo ayuda a cubrir mejor rutas y entradas para testing.
+    - No reemplaza configuraciones de escaneo de ZAP (contexto, policy, auth script, spiders).
+
+servers:
+  - url: http://localhost:8080
+    description: Frontend local
+  - url: http://127.0.0.1:8080
+    description: Frontend local loopback
+  - url: http://frontend:8080
+    description: Frontend desde red Docker Compose
+
+tags:
+  - name: Frontend-Pages
+    description: Rutas HTML servidas por Thymeleaf
+  - name: Auth
+    description: Autenticacion para consumo de API interna
+  - name: Patients-API
+    description: API de pacientes expuesta por frontend (/api/*)
+  - name: Pets-API
+    description: API de mascotas expuesta por frontend (/api/*)
+  - name: Appointments-API
+    description: API de citas expuesta por frontend (/api/*)
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    AuthRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          example: admin
+        password:
+          type: string
+          format: password
+          example: password
+
+    AuthResponse:
+      type: object
+      required:
+        - token
+      properties:
+        token:
+          type: string
+          description: JWT sin prefijo Bearer
+          example: eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiJ9.signature
+
+    Patient:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Luna
+        species:
+          type: string
+          example: Perro
+        breed:
+          type: string
+          example: Labrador
+        age:
+          type: integer
+          example: 4
+        owner:
+          type: string
+          example: Carla Mendez
+
+    Pet:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Nina
+        species:
+          type: string
+          example: Perro
+        breed:
+          type: string
+          example: Mestizo
+        age:
+          type: integer
+          example: 1
+        gender:
+          type: string
+          enum: [Macho, Hembra]
+          example: Hembra
+        location:
+          type: string
+          example: Santiago
+        photos:
+          type: array
+          items:
+            type: string
+            format: uri
+          example:
+            - https://images.example.com/pets/nina-1.jpg
+        status:
+          type: string
+          enum: [available, adopted, unavailable]
+          example: available
+
+    Appointment:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        patientId:
+          type: integer
+          example: 1
+        date:
+          type: string
+          format: date
+          example: 2026-04-05
+        time:
+          type: string
+          example: 09:30:00
+        reason:
+          type: string
+          example: Control anual
+        veterinarian:
+          type: string
+          example: Dr. Herrera
+
+    GenericObject:
+      type: object
+      additionalProperties: true
+
+    GenericArray:
+      type: array
+      items:
+        $ref: '#/components/schemas/GenericObject'
+
+    ErrorResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Error interno del servidor
+
+paths:
+  /:
+    get:
+      tags: [Frontend-Pages]
+      summary: Home (root)
+      operationId: getRootHome
+      responses:
+        '200':
+          description: Pagina HTML
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /home:
+    get:
+      tags: [Frontend-Pages]
+      summary: Home
+      operationId: getHome
+      parameters:
+        - name: name
+          in: query
+          required: false
+          schema:
+            type: string
+          example: Seguridad y Calidad en el Desarrollo
+      responses:
+        '200':
+          description: Pagina HTML
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /login:
+    get:
+      tags: [Frontend-Pages]
+      summary: Login page
+      operationId: getLoginPage
+      responses:
+        '200':
+          description: Pagina HTML
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /patients:
+    get:
+      tags: [Frontend-Pages]
+      summary: Patients page
+      operationId: getPatientsPage
+      responses:
+        '200':
+          description: Pagina HTML
+          content:
+            text/html:
+              schema:
+                type: string
+    post:
+      tags: [Frontend-Pages]
+      summary: Submit patient form page flow
+      operationId: postPatientsPage
+      requestBody:
+        required: false
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '302':
+          description: Redireccion esperada hacia /patients
+        '200':
+          description: Respuesta alternativa segun cliente
+
+  /patients/new:
+    get:
+      tags: [Frontend-Pages]
+      summary: New patient page
+      operationId: getNewPatientPage
+      responses:
+        '200':
+          description: Pagina HTML
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /pets:
+    get:
+      tags: [Frontend-Pages]
+      summary: Pets page
+      operationId: getPetsPage
+      responses:
+        '200':
+          description: Pagina HTML
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /pets/new:
+    get:
+      tags: [Frontend-Pages]
+      summary: New pet page
+      operationId: getNewPetPage
+      responses:
+        '200':
+          description: Pagina HTML
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /appointments:
+    get:
+      tags: [Frontend-Pages]
+      summary: Appointments page
+      operationId: getAppointmentsPage
+      responses:
+        '200':
+          description: Pagina HTML
+          content:
+            text/html:
+              schema:
+                type: string
+    post:
+      tags: [Frontend-Pages]
+      summary: Submit appointment form page flow
+      operationId: postAppointmentsPage
+      requestBody:
+        required: false
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '302':
+          description: Redireccion esperada hacia /appointments
+        '200':
+          description: Respuesta alternativa segun cliente
+
+  /appointments/new:
+    get:
+      tags: [Frontend-Pages]
+      summary: New appointment page
+      operationId: getNewAppointmentPage
+      responses:
+        '200':
+          description: Pagina HTML
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Login API (frontend proxy)
+      operationId: postApiAuthLogin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthRequest'
+      responses:
+        '200':
+          description: Token JWT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Credenciales invalidas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Error interno
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Backend no disponible
+
+  /api/patients:
+    get:
+      tags: [Patients-API]
+      summary: List patients
+      operationId: getApiPatients
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de pacientes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Patient'
+        '401':
+          description: Falta o invalida Authorization header
+    post:
+      tags: [Patients-API]
+      summary: Create patient
+      operationId: postApiPatients
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Patient'
+      responses:
+        '200':
+          description: Paciente creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericObject'
+        '401':
+          description: Falta o invalida Authorization header
+
+  /api/pets:
+    get:
+      tags: [Pets-API]
+      summary: List pets
+      operationId: getApiPets
+      responses:
+        '200':
+          description: Lista de mascotas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Pet'
+    post:
+      tags: [Pets-API]
+      summary: Create pet
+      operationId: postApiPets
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Pet'
+      responses:
+        '201':
+          description: Mascota creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericObject'
+        '401':
+          description: Falta o invalida Authorization header
+
+  /api/pets/available:
+    get:
+      tags: [Pets-API]
+      summary: List available pets
+      operationId: getApiPetsAvailable
+      responses:
+        '200':
+          description: Mascotas disponibles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Pet'
+
+  /api/pets/search:
+    get:
+      tags: [Pets-API]
+      summary: Search pets
+      operationId: getApiPetsSearch
+      parameters:
+        - name: species
+          in: query
+          schema:
+            type: string
+          required: false
+        - name: gender
+          in: query
+          schema:
+            type: string
+            enum: [Macho, Hembra]
+          required: false
+        - name: location
+          in: query
+          schema:
+            type: string
+          required: false
+        - name: age
+          in: query
+          schema:
+            type: integer
+          required: false
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [available, adopted, unavailable]
+          required: false
+      responses:
+        '200':
+          description: Resultado de busqueda
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Pet'
+
+  /api/pets/{id}:
+    put:
+      tags: [Pets-API]
+      summary: Update pet
+      operationId: putApiPetsById
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Pet'
+      responses:
+        '200':
+          description: Mascota actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericObject'
+        '401':
+          description: Falta o invalida Authorization header
+    delete:
+      tags: [Pets-API]
+      summary: Delete pet
+      operationId: deleteApiPetsById
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Mascota eliminada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericObject'
+        '401':
+          description: Falta o invalida Authorization header
+
+  /api/appointments:
+    get:
+      tags: [Appointments-API]
+      summary: List appointments
+      operationId: getApiAppointments
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de citas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Appointment'
+        '401':
+          description: Falta o invalida Authorization header
+    post:
+      tags: [Appointments-API]
+      summary: Create appointment
+      operationId: postApiAppointments
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Appointment'
+      responses:
+        '200':
+          description: Cita creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericObject'
+        '401':
+          description: Falta o invalida Authorization header
